@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/x10-core",
+    "crates/x10-blocker",
+    "crates/x10-engine",
+    "crates/x10-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+url = "2.5.9"
+tao = "0.38.0"
+wry = { version = "0.58.2", features = ["devtools"] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
