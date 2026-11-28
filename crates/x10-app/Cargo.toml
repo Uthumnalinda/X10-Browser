@@ -1,0 +1,13 @@
+[package]
+name = "x10-app"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tao.workspace = true
+wry.workspace = true
+x10-blocker = { path = "../x10-blocker" }
+x10-core = { path = "../x10-core" }
+x10-engine = { path = "../x10-engine" }
