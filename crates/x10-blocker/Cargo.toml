@@ -1,0 +1,7 @@
+[package]
+name = "x10-blocker"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+url.workspace = true
