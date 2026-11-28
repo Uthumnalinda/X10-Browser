@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 78px; overflow: hidden;
+    background: #14161a; color: #e6e8ec;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+  }
+  .tabs {
+    height: 34px; display: flex; align-items: center; gap: 4px;
+    padding: 4px 8px 0 8px; background: #0d0f12;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    display: flex; align-items: center; gap: 6px;
+    height: 30px; min-width: 110px; max-width: 210px;
+    padding: 0 10px; border-radius: 7px 7px 0 0;
+    background: #181b20; color: #9aa2b1; cursor: pointer;
+    border: 1px solid transparent; border-bottom: none;
+    flex-shrink: 0;
+  }
+  .tab.active {
+    background: #1e2229; color: #ffffff;
+    border-color: #2c313c;
+  }
+  .tab.hibernated { opacity: 0.68; font-style: italic; }
+  .tab-title {
+    flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 12px;
+  }
+  .tab-close {
+    width: 16px; height: 16px; border-radius: 4px; border: none;
+    background: transparent; color: #8c95a6; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+  }
+  .tab-close:hover { background: #343a46; color: #fff; }
+  .new-tab {
+    width: 26px; height: 26px; border-radius: 6px; border: none;
+    background: transparent; color: #9aa2b1; cursor: pointer;
+    font-size: 17px; line-height: 1; flex-shrink: 0;
+  }
+  .new-tab:hover { background: #232730; color: #fff; }
+
+  .toolbar {
+    height: 44px; display: flex; align-items: center; gap: 6px;
+    padding: 0 10px; background: #1e2229; border-bottom: 1px solid #2b303a;
+  }
+  .nav-btn {
+    width: 30px; height: 30px; border-radius: 6px; border: none;
+    background: transparent; color: #cbd2df; cursor: pointer;
+    font-size: 15px; display: flex; align-items: center; justify-content: center;
+  }
+  .nav-btn:hover { background: #2b313c; color: #fff; }
+  .omnibox {
+    flex: 1; height: 30px; border-radius: 15px; border: 1px solid #303642;
+    background: #111317; color: #f0f2f5; padding: 0 14px;
+    font-size: 13px; outline: none; user-select: text;
+  }
+  .omnibox:focus { border-color: #4c8bf5; background: #0c0e11; }
+  .pill {
+    height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid #2f3542;
+    background: #16191f; color: #8fb3ff; font-size: 11px; cursor: pointer;
+    display: flex; align-items: center; gap: 5px; white-space: nowrap;
+  }
+  .pill:hover { background: #252a34; }
+</style>
+</head>
+<body>
+  <div class="tabs" id="tabs"></div>
+  <div class="toolbar">
+    <button class="nav-btn" title="Back" onclick="send({cmd:'back'})">&#8592;</button>
+    <button class="nav-btn" title="Forward" onclick="send({cmd:'forward'})">&#8594;</button>
+    <button class="nav-btn" title="Reload" onclick="send({cmd:'reload'})">&#8635;</button>
+    <button class="nav-btn" title="Home" onclick="send({cmd:'home'})">&#8962;</button>
+    <input class="omnibox" id="omnibox" type="text" placeholder="Search or enter URL..." spellcheck="false" />
+    <button class="pill" id="mem-pill" title="Click to hibernate inactive tabs now" onclick="send({cmd:'hibernate_others'})">
+      Shield: 0
+    </button>
+    <button class="nav-btn" title="DevTools" onclick="send({cmd:'toggle_devtools'})">&lt;/&gt;</button>
+  </div>
+
+<script>
+  const tabsEl = document.getElementById("tabs");
+  const omnibox = document.getElementById("omnibox");
+  const memPill = document.getElementById("mem-pill");
+
+  function send(payload) {
+    window.ipc.postMessage(JSON.stringify(payload));
+  }
+
+  omnibox.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      send({ cmd: "navigate", input: omnibox.value });
+      omnibox.blur();
+    }
+  });
+  omnibox.addEventListener("focus", () => omnibox.select());
+
+  window.x10FocusOmnibox = () => {
+    omnibox.focus();
+    omnibox.select();
+  };
+
+  window.x10Sync = (state) => {
+    if (document.activeElement !== omnibox && typeof state.activeUrl === "string") {
+      omnibox.value = state.activeUrl;
+    }
+    memPill.textContent = `Blocked: ${state.blockedCount} | Sleep: ${state.hibernatedCount}`;
+
+    tabsEl.innerHTML = "";
+    for (const tab of state.tabs) {
+      const el = document.createElement("div");
+      el.className = "tab"
+        + (tab.id === state.activeId ? " active" : "")
+        + (tab.lifecycle === "hibernated" ? " hibernated" : "");
+      el.onclick = () => send({ cmd: "switch_tab", id: tab.id });
+
+      const title = document.createElement("span");
+      title.className = "tab-title";
+      title.textContent = (tab.lifecycle === "hibernated" ? "☾ " : "") + (tab.title || tab.url);
+
+      const close = document.createElement("button");
+      close.className = "tab-close";
+      close.textContent = "×";
+      close.onclick = (e) => {
+        e.stopPropagation();
+        send({ cmd: "close_tab", id: tab.id });
+      };
+
+      el.appendChild(title);
+      el.appendChild(close);
+      tabsEl.appendChild(el);
+    }
+
+    const add = document.createElement("button");
+    add.className = "new-tab";
+    add.textContent = "+";
+    add.title = "New Tab (Ctrl+T)";
+    add.onclick = () => send({ cmd: "new_tab" });
+    tabsEl.appendChild(add);
+  };
+</script>
+</body>
+</html>
