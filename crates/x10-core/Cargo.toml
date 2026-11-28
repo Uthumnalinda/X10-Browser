@@ -1,0 +1,8 @@
+[package]
+name = "x10-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+url.workspace = true
